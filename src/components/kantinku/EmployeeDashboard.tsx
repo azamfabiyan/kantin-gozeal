@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { useRouter, useEmployee } from '@/stores/router'
 import { api } from '@/lib/api'
@@ -8,6 +8,7 @@ import { EmployeeLayout } from './EmployeeLayout'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
+import { Input } from '@/components/ui/input'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +20,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { RefreshCw, LogOut, History, Utensils, CupSoda, CheckCircle2, PackageX, Lock } from 'lucide-react'
+import { RefreshCw, LogOut, History, Utensils, CupSoda, CheckCircle2, PackageX, Lock, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWebSocket } from '@/hooks/use-websocket'
 import type { PickupInfo, VariantWithStatus } from '@/lib/types'
@@ -44,6 +45,7 @@ export function EmployeeDashboard() {
   const [loading, setLoading] = useState(true)
   const [pickupTarget, setPickupTarget] = useState<VariantWithStatus | null>(null)
   const [pickupLoading, setPickupLoading] = useState(false)
+  const [search, setSearch] = useState('')
 
   const fetchData = useCallback(async () => {
     if (!employee) {
@@ -93,6 +95,24 @@ export function EmployeeDashboard() {
     logoutEmployee()
     setRoute('karyawan/login')
   }
+
+  // Filter variant cards by name (case-insensitive)
+  const filteredFood = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!data) return []
+    if (!q) return data.foodVariants
+    return data.foodVariants.filter((v) => v.name.toLowerCase().includes(q))
+  }, [data, search])
+
+  const filteredDrink = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!data) return []
+    if (!q) return data.drinkVariants
+    return data.drinkVariants.filter((v) => v.name.toLowerCase().includes(q))
+  }, [data, search])
+
+  const hasSearch = search.trim().length > 0
+  const noResults = hasSearch && filteredFood.length === 0 && filteredDrink.length === 0
 
   if (!employee) {
     return (
@@ -161,6 +181,28 @@ export function EmployeeDashboard() {
           </div>
         ) : null}
 
+        {/* Search input */}
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari variant makanan / minuman..."
+            className="pl-9 h-10"
+            aria-label="Cari variant"
+          />
+        </div>
+
+        {/* No results message */}
+        {noResults ? (
+          <Card>
+            <CardContent className="py-8 text-center text-sm text-muted-foreground">
+              <Search className="w-8 h-8 mx-auto mb-2 opacity-40" />
+              Tidak ditemukan variant dengan nama &ldquo;{search}&rdquo;
+            </CardContent>
+          </Card>
+        ) : null}
+
         {/* Food section */}
         <section className="space-y-3">
           <div className="flex items-center gap-2">
@@ -172,11 +214,19 @@ export function EmployeeDashboard() {
               {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-32" />)}
             </div>
           ) : data ? (
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
-              {data.foodVariants.map((v) => (
-                <VariantCard key={v.id} variant={v} onPickup={setPickupTarget} period={data.activePeriod} />
-              ))}
-            </div>
+            filteredFood.length === 0 ? (
+              <Card>
+                <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                  {hasSearch ? 'Tidak ada makanan yang cocok' : 'Belum ada variant makanan'}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:gap-4">
+                {filteredFood.map((v) => (
+                  <VariantCard key={v.id} variant={v} onPickup={setPickupTarget} period={data.activePeriod} />
+                ))}
+              </div>
+            )
           ) : null}
         </section>
 
@@ -191,11 +241,19 @@ export function EmployeeDashboard() {
               {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32" />)}
             </div>
           ) : data ? (
-            <div className="grid grid-cols-2 gap-2 sm:gap-4">
-              {data.drinkVariants.map((v) => (
-                <VariantCard key={v.id} variant={v} onPickup={setPickupTarget} period={data.activePeriod} />
-              ))}
-            </div>
+            filteredDrink.length === 0 ? (
+              <Card>
+                <CardContent className="py-6 text-center text-sm text-muted-foreground">
+                  {hasSearch ? 'Tidak ada minuman yang cocok' : 'Belum ada variant minuman'}
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-2 gap-2 sm:gap-4">
+                {filteredDrink.map((v) => (
+                  <VariantCard key={v.id} variant={v} onPickup={setPickupTarget} period={data.activePeriod} />
+                ))}
+              </div>
+            )
           ) : null}
         </section>
 

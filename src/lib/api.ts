@@ -106,6 +106,15 @@ export const api = {
       headers: { 'x-admin-token': getAdminToken() || '' },
     }),
 
+  // Reset DOB - sets dateOfBirth to null, employee will re-enter on next login
+  // Uses partial PUT: only { dateOfBirth: null } is sent.
+  resetEmployeeDob: (id: string, currentName: string, currentActive: boolean) =>
+    request<{ employee: EmployeeInfo }>(`/api/employees/${id}`, {
+      method: 'PUT',
+      headers: { 'x-admin-token': getAdminToken() || '' },
+      body: JSON.stringify({ name: currentName, dateOfBirth: null, active: currentActive }),
+    }),
+
   // Variants
   listVariants: () =>
     request<{ variants: VariantInfo[]; activePeriod: string }>('/api/variants', {
@@ -156,6 +165,13 @@ export const api = {
       method: 'POST',
       headers: { 'x-employee-token': getEmployeeToken() || '' },
       body: JSON.stringify({ employeeId, variantId }),
+    }),
+
+  // Delete pickup (admin only) - undo wrong pickup, restore stock + balance
+  deletePickup: (id: string) =>
+    request<{ ok: true; message?: string }>(`/api/pickups/${id}`, {
+      method: 'DELETE',
+      headers: { 'x-admin-token': getAdminToken() || '' },
     }),
 
   // Scan (employee dashboard data)

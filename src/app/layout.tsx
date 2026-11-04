@@ -48,6 +48,16 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html: `
+              // Apply theme before paint to avoid flash
+              try {
+                var t = localStorage.getItem('kantinku_theme');
+                if (!t) {
+                  t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+                }
+                if (t === 'dark') {
+                  document.documentElement.classList.add('dark');
+                }
+              } catch (e) {}
               if ('serviceWorker' in navigator) {
                 window.addEventListener('load', function() {
                   navigator.serviceWorker.register('/sw.js').catch(function(e) {

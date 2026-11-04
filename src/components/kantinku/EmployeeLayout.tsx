@@ -1,8 +1,11 @@
 'use client'
 
 import Image from 'next/image'
-import { useRouter } from '@/stores/router'
+import { useRouter, useEmployee } from '@/stores/router'
 import type { ReactNode } from 'react'
+import { toast } from 'sonner'
+import { ThemeToggle } from './ThemeToggle'
+import { useAutoLogout } from '@/hooks/use-auto-logout'
 
 interface EmployeeLayoutProps {
   children: ReactNode
@@ -12,7 +15,19 @@ interface EmployeeLayoutProps {
 
 export function EmployeeLayout({ children, title, showBackToLogin }: EmployeeLayoutProps) {
   const setRoute = useRouter((s) => s.setRoute)
+  const employee = useEmployee((s) => s.employee)
+  const employeeLogout = useEmployee((s) => s.logout)
   const year = new Date().getFullYear()
+
+  // Auto-logout after 30 minutes of inactivity (only when employee is signed in)
+  useAutoLogout({
+    enabled: !!employee,
+    onLogout: () => {
+      employeeLogout()
+      toast.info('Sesi karyawan berakhir karena tidak ada aktivitas.')
+      setRoute('karyawan/login')
+    },
+  })
 
   return (
     <div className="app-shell min-h-screen bg-gradient-to-b from-slate-50 to-slate-100 dark:from-slate-900/30 dark:to-slate-800/30">
@@ -28,14 +43,17 @@ export function EmployeeLayout({ children, title, showBackToLogin }: EmployeeLay
               </span>
             )}
           </div>
-          {showBackToLogin && (
-            <button
-              onClick={() => setRoute('karyawan/login')}
-              className="text-xs sm:text-sm bg-white/20 hover:bg-white/30 transition-colors rounded-md px-3 py-1.5 font-medium"
-            >
-              Kembali ke Login
-            </button>
-          )}
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {showBackToLogin && (
+              <button
+                onClick={() => setRoute('karyawan/login')}
+                className="text-xs sm:text-sm bg-white/20 hover:bg-white/30 transition-colors rounded-md px-3 py-1.5 font-medium"
+              >
+                Kembali ke Login
+              </button>
+            )}
+          </div>
         </div>
       </header>
       <main className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6">

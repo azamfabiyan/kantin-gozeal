@@ -30,12 +30,13 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   Search, Plus, Pencil, Trash2, Utensils, CupSoda, Info, Users, Loader2,
-  UserCheck, UserX, Cake, Check,
+  UserCheck, UserX, Cake, Check, RotateCcw,
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWebSocket } from '@/hooks/use-websocket'
 import { formatDateOfBirth, formatPeriod } from '@/lib/auth-client'
 import type { EmployeeWithPickups } from '@/lib/types'
+import { cn } from '@/lib/utils'
 
 export function AdminEmployees() {
   const setRoute = useRouter((s) => s.setRoute)
@@ -50,6 +51,11 @@ export function AdminEmployees() {
   // Form hanya nama + active (TANPA dateOfBirth - karyawan isi sendiri saat login pertama)
   const [form, setForm] = useState<{ name: string; active: boolean }>({ name: '', active: true })
   const [saving, setSaving] = useState(false)
+  // Filter: 'all' | 'taken' (totalPickups > 0) | 'not_taken' (totalPickups === 0)
+  const [filter, setFilter] = useState<'all' | 'taken' | 'not_taken'>('all')
+  // Reset DOB target
+  const [resetDobTarget, setResetDobTarget] = useState<EmployeeWithPickups | null>(null)
+  const [resettingDob, setResettingDob] = useState(false)
 
   const fetchData = useCallback(async () => {
     if (!admin) {
@@ -80,9 +86,17 @@ export function AdminEmployees() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return employees
-    return employees.filter((e) => e.name.toLowerCase().includes(q))
-  }, [employees, search])
+    let list = employees
+    if (q) {
+      list = list.filter((e) => e.name.toLowerCase().includes(q))
+    }
+    if (filter === 'taken') {
+      list = list.filter((e) => e.totalPickups > 0)
+    } else if (filter === 'not_taken') {
+      list = list.filter((e) => e.totalPickups === 0)
+    }
+    return list
+  }, [employees, search, filter])
 
   // Quick stats
   const stats = useMemo(() => {
@@ -140,6 +154,22 @@ export function AdminEmployees() {
       toast.error(err instanceof Error ? err.message : 'Gagal menghapus')
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleResetDob = async () => {
+    if (!resetDobTarget) return
+    setResettingDob(true)
+    try {
+      // Send full payload (preserving name + active) with dateOfBirth: null
+      await api.resetEmployeeDob(resetDobTarget.id, resetDobTarget.name, resetDobTarget.active)
+      toast.success(`Tanggal lahir ${resetDobTarget.name} direset. Karyawan akan diminta mengisi ulang saat login berikutnya.`)
+      setResetDobTarget(null)
+      await fetchData()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal reset tanggal lahir')
+    } finally {
+      setResettingDob(false)
     }
   }
 
@@ -209,6 +239,13 @@ export function AdminEmployees() {
           />
         </div>
 
+        {/* Filter buttons */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <FilterButton active={filter === 'all'} onClick={() => setFilter('all')} label="Semua" count={stats.total} />
+          <FilterButton active={filter === 'taken'} onClick={() => setFilter('taken')} label="Sudah Ambil" count={employees.filter((e) => e.totalPickups > 0).length} />
+          <FilterButton active={filter === 'not_taken'} onClick={() => setFilter('not_taken')} label="Belum Ambil" count={employees.filter((e) => e.totalPickups === 0).length} />
+        </div>
+
         {/* Employee List - compact cards */}
         {loading ? (
           <div className="space-y-2">
@@ -266,7 +303,7 @@ export function AdminEmployees() {
                       )}
                     </div>
                   </div>
-                  {/* Right: Actions - hanya Edit & Hapus (TANPA tombol DOB) */}
+                  {/* Right: Actions - Edit, Reset DOB (if has DOB) & Hapus */}
                   <div className="flex items-center gap-1 shrink-0">
                     <Button
                       variant="ghost"
@@ -277,6 +314,18 @@ export function AdminEmployees() {
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </Button>
+                    {e.dateOfBirth && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="icon-btn h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => setResetDobTarget(e)}
+                        title="Reset Tanggal Lahir"
+                        aria-label="Reset tanggal lahir"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -356,6 +405,67 @@ export function AdminEmployees() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Reset DOB confirmation */}
+      <AlertDialog open={!!resetDobTarget} onOpenChange={(open) => !open && setResetDobTarget(null)}>
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base flex items-center gap-2">
+              <RotateCcw className="w-4 h-4" /> Reset Tanggal Lahir
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              Reset tanggal lahir <strong>{resetDobTarget?.name}</strong>? Karyawan akan disuruh isi ulang saat login berikutnya.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={resettingDob}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleResetDob}
+              disabled={resettingDob}
+              className="brand-gradient text-white"
+            >
+              {resettingDob ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : null}
+              {resettingDob ? 'Memproses...' : 'Ya, Reset'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
+  )
+}
+
+// Small filter button with active state + count badge
+function FilterButton({
+  active,
+  onClick,
+  label,
+  count,
+}: {
+  active: boolean
+  onClick: () => void
+  label: string
+  count: number
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors border',
+        active
+          ? 'bg-primary text-primary-foreground border-primary'
+          : 'bg-background hover:bg-accent text-foreground border-border'
+      )}
+      aria-pressed={active}
+    >
+      {label}
+      <span
+        className={cn(
+          'inline-flex items-center justify-center min-w-5 h-5 px-1 rounded text-[10px] font-semibold',
+          active ? 'bg-primary-foreground/20 text-primary-foreground' : 'bg-muted text-muted-foreground'
+        )}
+      >
+        {count}
+      </span>
+    </button>
   )
 }
