@@ -1,11 +1,13 @@
 'use client'
 
 import Image from 'next/image'
-import { useRouter } from '@/stores/router'
+import { useRouter, useAdmin } from '@/stores/router'
 import { api } from '@/lib/api'
 import type { ReactNode } from 'react'
 import { Home, LogOut } from 'lucide-react'
 import { toast } from 'sonner'
+import { ThemeToggle } from './ThemeToggle'
+import { useAutoLogout } from '@/hooks/use-auto-logout'
 
 interface AdminLayoutProps {
   children: ReactNode
@@ -22,15 +24,28 @@ const TABS = [
 
 export function AdminLayout({ children, title, activeTab }: AdminLayoutProps) {
   const setRoute = useRouter((s) => s.setRoute)
+  const admin = useAdmin((s) => s.admin)
+  const adminLogout = useAdmin((s) => s.logout)
   const year = new Date().getFullYear()
 
   const handleLogout = async () => {
     try {
-      await api.logout()
-      toast.success('Anda telah keluar dari admin')
+      await api.adminLogout()
     } catch {}
+    adminLogout()
+    toast.success('Anda telah keluar dari admin')
     setRoute('karyawan/login')
   }
+
+  // Auto-logout after 30 minutes of inactivity (only when admin is signed in)
+  useAutoLogout({
+    enabled: !!admin,
+    onLogout: () => {
+      adminLogout()
+      toast.info('Sesi admin berakhir karena tidak ada aktivitas.')
+      setRoute('admin/login')
+    },
+  })
 
   const goHome = () => {
     setRoute('karyawan/login')
@@ -47,8 +62,9 @@ export function AdminLayout({ children, title, activeTab }: AdminLayoutProps) {
               </div>
               <span className="text-sm sm:text-base font-semibold hidden sm:inline">{title}</span>
             </div>
-            {/* Action buttons - Beranda & Keluar */}
+            {/* Action buttons - Beranda, Theme & Keluar */}
             <div className="flex items-center gap-1 sm:gap-2">
+              <ThemeToggle />
               <button
                 onClick={goHome}
                 className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs sm:text-sm font-medium rounded-md bg-white/15 hover:bg-white/25 transition-colors"

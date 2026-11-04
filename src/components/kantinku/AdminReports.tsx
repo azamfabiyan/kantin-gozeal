@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Utensils, CupSoda, Download, Users, Package } from 'lucide-react'
+import { Utensils, CupSoda, Download, Users, Package, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWebSocket } from '@/hooks/use-websocket'
 import { formatPeriod, formatTimestamp } from '@/lib/auth-client'
@@ -133,20 +133,38 @@ export function AdminReports() {
 
   return (
     <AdminLayout title="Laporan" activeTab="reports">
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div className="space-y-4 print-area">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 no-print">
           <div>
             <h1 className="text-xl sm:text-2xl font-bold">Laporan Pengambilan</h1>
             <p className="text-sm text-muted-foreground">Filter &amp; analisis data pengambilan</p>
           </div>
-          <Button onClick={handleExport} size="sm" className="brand-gradient text-white" disabled={loading || !report}>
-            <Download className="w-4 h-4 mr-1.5" />
-            Export CSV
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={handleExport} size="sm" variant="outline" disabled={loading || !report}>
+              <Download className="w-4 h-4 mr-1.5" />
+              Export CSV
+            </Button>
+            <Button onClick={() => window.print()} size="sm" className="brand-gradient text-white" disabled={loading || !report}>
+              <Printer className="w-4 h-4 mr-1.5" />
+              Export PDF
+            </Button>
+          </div>
+        </div>
+
+        {/* Print-only header (visible only when printing) */}
+        <div className="hidden print-only">
+          <h1 className="text-xl font-bold">Laporan Pengambilan Kantin Gozeal</h1>
+          <p className="text-sm">
+            Periode: {report ? formatPeriod(period === 'current' ? currentPeriod : period) : '-'}
+            {' · '}
+            Tipe: {type === 'all' ? 'Semua' : type === 'FOOD' ? 'Makanan' : 'Minuman'}
+            {' · '}
+            Dibuat: {new Date().toLocaleString('id-ID')}
+          </p>
         </div>
 
         {/* Filters */}
-        <Card>
+        <Card className="no-print">
           <CardContent className="p-3 sm:p-4">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
               <div className="space-y-1">
@@ -228,21 +246,21 @@ export function AdminReports() {
               </div>
             ) : (
               <div className="overflow-x-auto scroll-area-custom">
-                <table className="w-full text-sm">
+                <table className="w-full text-sm print-area-table">
                   <thead className="bg-muted/50 text-xs">
                     <tr>
                       <th className="text-left p-3 font-medium">Tanggal</th>
-                      <th className="text-left p-3 font-medium hidden sm:table-cell">Karyawan</th>
+                      <th className="text-left p-3 font-medium hidden sm:table-cell print:table-cell">Karyawan</th>
                       <th className="text-left p-3 font-medium">Variant</th>
                       <th className="text-center p-3 font-medium">Tipe</th>
-                      <th className="text-left p-3 font-medium hidden md:table-cell">Periode</th>
+                      <th className="text-left p-3 font-medium hidden md:table-cell print:table-cell">Periode</th>
                     </tr>
                   </thead>
                   <tbody>
                     {report.rows.map((p) => (
                       <tr key={p.id} className="border-t hover:bg-muted/30">
                         <td className="p-3 text-xs whitespace-nowrap">{formatTimestamp(p.timestamp)}</td>
-                        <td className="p-3 hidden sm:table-cell">{p.employee?.name}</td>
+                        <td className="p-3 hidden sm:table-cell print:table-cell">{p.employee?.name}</td>
                         <td className="p-3 font-medium">{p.variant?.name}</td>
                         <td className="p-3 text-center">
                           {p.type === 'FOOD' ? (
@@ -251,7 +269,7 @@ export function AdminReports() {
                             <Badge className="bg-slate-300 text-slate-700 dark:bg-slate-600/40 dark:text-slate-300 text-[10px]">Minuman</Badge>
                           )}
                         </td>
-                        <td className="p-3 hidden md:table-cell text-xs text-muted-foreground">{formatPeriod(p.period)}</td>
+                        <td className="p-3 hidden md:table-cell print:table-cell text-xs text-muted-foreground">{formatPeriod(p.period)}</td>
                       </tr>
                     ))}
                   </tbody>

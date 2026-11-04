@@ -201,3 +201,87 @@
 .app-footer {
   margin-top: auto;
 }
+
+/* ===== Print styles for PDF export (AdminReports) ===== */
+.print-only {
+  display: none;
+}
+
+@media print {
+  /* Force light theme when printing for readability */
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Hide site header, nav, footer, and any element marked .no-print */
+  header,
+  nav,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  /* Hide everything except the print area */
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  /* Place the print area at the top of the page */
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+
+  /* Show the print-only header */
+  .print-only {
+    display: block !important;
+    margin-bottom: 12px;
+  }
+  .print-only h1 {
+    font-size: 18px;
+    margin: 0 0 4px 0;
+  }
+  .print-only p {
+    font-size: 11px;
+    margin: 0 0 8px 0;
+    color: #555;
+  }
+
+  /* Print-friendly table */
+  .print-area-table {
+    width: 100% !important;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .print-area-table th,
+  .print-area-table td {
+    border: 1px solid #ddd !important;
+    padding: 4px 6px !important;
+    color: #000 !important;
+  }
+  .print-area-table th {
+    background: #f0f0f0 !important;
+  }
+
+  /* Reset card borders/shadows for print */
+  .print-area [data-slot="card"] {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Avoid breaking rows across pages */
+  tr {
+    page-break-inside: avoid;
+  }
+
+  /* Set print margins */
+  @page {
+    margin: 1.5cm;
+  }
+}

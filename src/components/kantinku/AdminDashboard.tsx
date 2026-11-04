@@ -24,7 +24,7 @@ import {
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend,
 } from 'recharts'
-import { Users, Package, PackageX, AlertTriangle, RefreshCw, RotateCcw, Utensils, CupSoda, Activity, Calendar, Loader2 } from 'lucide-react'
+import { Users, Package, PackageX, AlertTriangle, RefreshCw, RotateCcw, Utensils, CupSoda, Activity, Calendar, Loader2, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useWebSocket } from '@/hooks/use-websocket'
 import { formatPeriod, formatTimestamp } from '@/lib/auth-client'
@@ -42,6 +42,8 @@ export function AdminDashboard() {
   const [periodInput, setPeriodInput] = useState('')
   const [periodSaving, setPeriodSaving] = useState(false)
   const [resetting, setResetting] = useState(false)
+  const [deletePickupTarget, setDeletePickupTarget] = useState<DashboardStats['recentPickups'][number] | null>(null)
+  const [deletingPickup, setDeletingPickup] = useState(false)
 
   const fetchData = useCallback(async () => {
     if (!admin) {
@@ -81,6 +83,21 @@ export function AdminDashboard() {
       toast.error(err instanceof Error ? err.message : 'Gagal reset periode')
     } finally {
       setResetting(false)
+    }
+  }
+
+  const handleDeletePickup = async () => {
+    if (!deletePickupTarget) return
+    setDeletingPickup(true)
+    try {
+      const res = await api.deletePickup(deletePickupTarget.id)
+      toast.success(res.message || 'Pickup dibatalkan. Stok & saldo dipulihkan.')
+      setDeletePickupTarget(null)
+      await fetchData()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Gagal menghapus pickup')
+    } finally {
+      setDeletingPickup(false)
     }
   }
 
@@ -260,7 +277,19 @@ export function AdminDashboard() {
                           <div className="text-xs text-muted-foreground">{formatTimestamp(p.timestamp)}</div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="shrink-0">{formatPeriod(p.period)}</Badge>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <Badge variant="outline" className="hidden sm:inline-flex">{formatPeriod(p.period)}</Badge>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="icon-btn h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                          onClick={() => setDeletePickupTarget(p)}
+                          title="Batalkan pengambilan"
+                          aria-label="Hapus pickup"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -317,6 +346,33 @@ export function AdminDashboard() {
               className="brand-gradient text-white"
             >
               {resetting ? 'Memproses...' : 'Ya, Reset'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete pickup confirmation */}
+      <AlertDialog open={!!deletePickupTarget} onOpenChange={(open) => !open && setDeletePickupTarget(null)}>
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base">Batalkan Pengambilan</AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              Batalkan pengambilan <strong>{deletePickupTarget?.variant?.name ?? 'variant'}</strong> oleh{' '}
+              <strong>{deletePickupTarget?.employee?.name ?? 'karyawan'}</strong>?
+              <br /><br />
+              <span className="text-slate-600 dark:text-slate-400">
+                Stok variant &amp; saldo karyawan akan dipulihkan (+1). Tindakan ini dicatat di riwayat stok.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingPickup}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeletePickup}
+              disabled={deletingPickup}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingPickup ? 'Memproses...' : 'Ya, Batalkan'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
