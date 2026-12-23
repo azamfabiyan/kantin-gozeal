@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { requireEmployee } from '@/lib/employee-guard'
-import { getCurrentPeriodKey, getRecentPeriods } from '@/lib/auth'
+import { getCurrentPeriod } from '@/lib/auth'
 
 // GET /api/employee/history?period=YYYY-MM - employee's own pickup history by period
 // If no period specified, return all history (most recent 100)
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   let periodSetting = await db.periodSetting.findFirst({
     orderBy: { createdAt: 'desc' },
   })
-  const currentPeriod = periodSetting?.currentPeriod || getCurrentPeriodKey()
+  const currentPeriod = periodSetting?.currentPeriod || getCurrentPeriod()
 
   return NextResponse.json({
     currentPeriod,

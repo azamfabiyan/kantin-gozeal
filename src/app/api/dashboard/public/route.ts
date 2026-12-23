@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getCurrentPeriodKey } from '@/lib/auth'
+import { getCurrentPeriod } from '@/lib/auth'
 
 // GET /api/dashboard/public - public read-only dashboard data (for TV/pantry display, no auth)
 export async function GET() {
-  const period = getCurrentPeriodKey()
+  const period = getCurrentPeriod()
 
   const [variants, periodPickupsCount, totalEmployees, employeesWithPickupsThisPeriod] = await Promise.all([
     db.variant.findMany({

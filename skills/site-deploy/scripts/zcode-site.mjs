@@ -12,6 +12,8 @@
 //   ZCODE_OFFICIAL_ENDPOINT        端点地址（macOS / Linux 是 UDS 路径，Windows 是命名管道；
 //                                  以 http:// 或 https:// 开头时是 HTTP(S) 基地址，直接用 fetch 请求，供 Z.ai 沙箱等环境使用）
 //   ZCODE_OFFICIAL_ENDPOINT_TOKEN  本会话的 token
+// Z.ai 沙箱只给命令文本里直接出现 zcode-site.mjs 的命令注入这两个变量，经项目脚本间接调用时没有；
+// 这时改读沙箱里本对话的 /etc/.z-ai-config（见 loadEndpoint）。
 
 import { realpathSync } from "node:fs";
 import { request as httpRequest } from "node:http";
@@ -41,18 +43,38 @@ const ENDPOINT_ORIGIN = "http://zcode-official-endpoint";
 // 端点自己产生的错误经这个响应头说明类型；network 表示端点连不上 zcode-server。
 const ENDPOINT_ERROR_HEADER = "x-zcode-official-endpoint-error";
 
-function loadEndpoint(env) {
+// Z.ai 沙箱里每个对话自己的配置（baseUrl、token），沙箱里的命令本来就能读。
+const SANDBOX_CONFIG_FILE = "/etc/.z-ai-config";
+
+async function loadEndpoint(env, sandboxConfigFile) {
   const address = env.ZCODE_OFFICIAL_ENDPOINT?.trim();
   const token = env.ZCODE_OFFICIAL_ENDPOINT_TOKEN?.trim();
-  if (!address || !token) {
-    throw new CliError(
-      "UNAUTHENTICATED",
-      "Sites credentials are not available",
-      "Run zcode-site from a session that provides Sites credentials (in ZCode, the Sites plugin must be enabled); ask the user to sign in again or start a new session, then retry.",
-      2,
-    );
+  // 两个变量要么都用、要么都不用，不和配置文件混着拼。
+  if (address && token) return { address, token };
+  const sandbox = await loadSandboxEndpoint(sandboxConfigFile);
+  if (sandbox) return sandbox;
+  throw new CliError(
+    "UNAUTHENTICATED",
+    "Sites credentials are not available",
+    "Run zcode-site from a session that provides Sites credentials (in ZCode, the Sites plugin must be enabled); ask the user to sign in again or start a new session, then retry.",
+    2,
+  );
+}
+
+// 地址换算和沙箱 shell 的注入规则一致（workspace-agent 的 exec-gateway/zcode-bash、app/tool/bash.py），改一边要同步另一边。
+// 文件不存在（用户自己的电脑）、读不了或内容不完整都当作没有凭据，由调用方按未登录报错。
+async function loadSandboxEndpoint(file) {
+  let config;
+  try {
+    config = JSON.parse(await readFile(file, "utf8"));
+  } catch {
+    return undefined;
   }
-  return { address, token };
+  const { baseUrl, token } = config ?? {};
+  if (typeof baseUrl !== "string" || typeof token !== "string" || !token.trim()) return undefined;
+  const gateway = baseUrl.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
+  if (!/^https?:\/\//.test(gateway)) return undefined;
+  return { address: `${gateway}/v1/zcode-official`, token: token.trim() };
 }
 
 // 经 UDS / 命名管道发 HTTP 请求，返回标准 Response，和 fetch 同形状（测试注入 fetchImpl 替换它）。
@@ -701,6 +723,7 @@ export async function main(
     stderr = process.stderr,
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     now = Date.now,
+    sandboxConfigFile = SANDBOX_CONFIG_FILE,
   } = {},
 ) {
   let parsed;
@@ -741,7 +764,7 @@ export async function main(
   const quiet = parsed.values.quiet;
   const out = { event: (e) => quiet || stdout.write(`${JSON.stringify(e)}\n`) };
   try {
-    const endpoint = loadEndpoint(env);
+    const endpoint = await loadEndpoint(env, sandboxConfigFile);
     const client = createClient(endpoint, fetchImpl ?? createEndpointFetch(endpoint.address));
     const ctx = { client, cwd, opts: parsed.values, out, sleep, now };
     let result;
