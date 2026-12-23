@@ -142,6 +142,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (e) {
     console.error('[employees POST]', e)
-    return Response.json({ error: 'Gagal membuat karyawan' }, { status: 500 })
+    const detail = e instanceof Error ? e.message : String(e)
+    return Response.json({ error: 'Gagal membuat karyawan', detail }, { status: 500 })
   }
 }
